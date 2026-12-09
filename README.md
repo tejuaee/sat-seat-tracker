@@ -1,6 +1,6 @@
 # SAT seat tracker
 
-Checks College Board's public test center search every 10 minutes and emails
+Checks College Board's public test center search every minute and emails
 you when a test center in Ulaanbaatar gets a seat for the SAT on 6 March 2027.
 
 ## Setup
@@ -30,9 +30,14 @@ After that it runs on its own. Each run is listed in the Actions tab.
 ## How it behaves
 
 - You get one email when a center changes from full to available, not one
-  every 10 minutes while it stays open.
+  every minute while it stays open.
 - `state.json` stores the last result. The workflow commits it when something
   changes, and once a week so GitHub keeps the schedule active.
+- GitHub can only start a scheduled run every 5 minutes, so each run stays
+  up for about 20 minutes and checks once a minute. The next run waits in the
+  queue and starts when the current one ends, so checks keep going without
+  gaps. The Actions tab shows the extra queued runs as cancelled; that is
+  expected.
 - If College Board's site cannot be read, the run fails and GitHub emails you
   about the failed workflow.
 

@@ -2,7 +2,10 @@ name: Check SAT seats
 
 on:
   schedule:
-    - cron: "*/10 * * * *" # every 10 minutes (GitHub may run it a few minutes late)
+    # GitHub cannot schedule more often than every 5 minutes, so each run
+    # checks once a minute for about 20 minutes. Runs share a concurrency
+    # group, so the next one is queued and starts as soon as this one ends.
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       test_email:
@@ -20,7 +23,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     env:
       TEST_DATE: "2027-03-06"
       COUNTRY: "MN"
@@ -35,17 +38,24 @@ jobs:
         if: ${{ inputs.test_email }}
         run: python3 check_seats.py --test-email
 
-      - name: Check seats
-        if: ${{ !inputs.test_email }}
-        run: python3 check_seats.py
-
-      - name: Save state
+      - name: Check seats every minute
         if: ${{ !inputs.test_email }}
         run: |
-          if [ -n "$(git status --porcelain state.json)" ]; then
-            git config user.name "sat-seat-tracker"
-            git config user.email "sat-seat-tracker@users.noreply.github.com"
-            git add state.json
-            git commit -m "Update seat state"
-            git push
-          fi
+          git config user.name "sat-seat-tracker"
+          git config user.email "sat-seat-tracker@users.noreply.github.com"
+          failed=0
+          end=$((SECONDS + 20 * 60))
+          while :; do
+            started=$SECONDS
+            python3 check_seats.py || failed=1
+            # Save state right away so an alert is never sent twice.
+            if [ -n "$(git status --porcelain state.json)" ]; then
+              git add state.json
+              git commit -q -m "Update seat state"
+              git push -q || failed=1
+            fi
+            [ $((SECONDS + 60)) -le $end ] || break
+            wait=$((60 - (SECONDS - started)))
+            [ $wait -gt 0 ] && sleep $wait
+          done
+          exit $failed
