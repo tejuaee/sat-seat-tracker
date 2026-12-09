@@ -13,11 +13,10 @@ ones, which are only needed to send email):
   GMAIL_ADDRESS        your Gmail address
   GMAIL_APP_PASSWORD   16-character Gmail app password
   ALERT_TO             where to send alerts       (default: GMAIL_ADDRESS)
-  PUSHOVER_USER_KEY    Pushover user key, for urgent phone/Mac alerts
-  PUSHOVER_APP_TOKEN   Pushover application API token
+  NTFY_TOPIC           secret ntfy.sh topic, for urgent phone/Mac alerts
 
 Run `python check_seats.py --test-email` to send yourself a test email
-(and a test push, if Pushover is set up).
+(and a test push, if NTFY_TOPIC is set).
 """
 
 import datetime
@@ -31,7 +30,7 @@ import urllib.request
 from email.message import EmailMessage
 from pathlib import Path
 
-PUSHOVER_URL = "https://api.pushover.net/1/messages.json"
+NTFY_URL = "https://ntfy.sh/"
 API_URL = "https://aru-test-center-search.collegeboard.org/prod/test-centers"
 REGISTER_URL = "https://mysat.collegeboard.org/"
 STATE_FILE = Path(__file__).with_name("state.json")
@@ -99,34 +98,33 @@ def send_email(subject, body):
 
 
 def send_push(title, message):
-    """Send an emergency-priority Pushover alert.
+    """Send an urgent push through ntfy.sh (free, no account needed).
 
-    Priority 2 shows as a Critical Alert on iPhone (it breaks through Focus
-    and silent mode once enabled in the Pushover app) and repeats every
-    minute for an hour until you acknowledge it.
+    Priority 5 ("urgent") is delivered as a Time Sensitive notification on
+    iPhone, so it gets through Focus, and makes a long vibration on Android.
+    Anyone who knows the topic name can read it, so keep it secret.
     """
-    user = os.environ.get("PUSHOVER_USER_KEY")
-    token = os.environ.get("PUSHOVER_APP_TOKEN")
-    if not user or not token:
-        print("PUSHOVER_USER_KEY / PUSHOVER_APP_TOKEN not set, so no push was sent.")
+    topic = (os.environ.get("NTFY_TOPIC") or "").strip()
+    if not topic:
+        print("NTFY_TOPIC not set, so no push was sent.")
         return False
 
-    data = urllib.parse.urlencode({
-        "token": token.strip(),
-        "user": user.strip(),
+    data = json.dumps({
+        "topic": topic,
         "title": title,
         "message": message,
-        "priority": 2,
-        "retry": 60,
-        "expire": 3600,
-        "url": REGISTER_URL,
-        "url_title": "Register now",
+        "priority": 5,
+        "tags": ["rotating_light"],
+        "click": REGISTER_URL,
+        "actions": [{"action": "view", "label": "Register now", "url": REGISTER_URL}],
     }).encode()
-    request = urllib.request.Request(PUSHOVER_URL, data=data)
+    request = urllib.request.Request(
+        NTFY_URL, data=data, headers={"Content-Type": "application/json"}
+    )
     with urllib.request.urlopen(request, timeout=30) as response:
         result = json.load(response)
-    if result.get("status") != 1:
-        raise RuntimeError(f"Pushover refused the alert: {result}")
+    if not result.get("id"):
+        raise RuntimeError(f"ntfy refused the alert: {result}")
     print(f"Push sent: {title}")
     return True
 
