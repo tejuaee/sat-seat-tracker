@@ -1,0 +1,47 @@
+{
+  "date": "2027-03-06",
+  "city": "ULAANBAATAR",
+  "week": "2026-W50",
+  "centers": {
+    "74395": {
+      "name": "AMERICAN SCHOOL OF ULAANBAATAR",
+      "available": false
+    },
+    "74394": {
+      "name": "BRITISH SCH OF ULAANBAATAR",
+      "available": false
+    },
+    "74392": {
+      "name": "ENGLISH ACADEMY OF MUST",
+      "available": false
+    },
+    "74396": {
+      "name": "INTL SCH OF ULAANBAATAR",
+      "available": false
+    },
+    "74094": {
+      "name": "NEST EDUCATION HIGH SCHOOL",
+      "available": false
+    },
+    "74400": {
+      "name": "ORCHLON INTERNATIONAL SCHOOL",
+      "available": false
+    },
+    "74425": {
+      "name": "Orkhon KhaSu School",
+      "available": false
+    },
+    "59194": {
+      "name": "Santis Educational Services",
+      "available": false
+    },
+    "74100": {
+      "name": "Selbe School",
+      "available": false
+    },
+    "74556": {
+      "name": "Ulaanbaatar Empathy School",
+      "available": false
+    }
+  }
+}
