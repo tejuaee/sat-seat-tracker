@@ -25,6 +25,16 @@ you when a test center in Ulaanbaatar gets a seat for the SAT on 6 March 2027.
    `SAT seat open`, star it and apply a label, then turn on phone
    notifications for that label.
 
+6. **Optional: urgent iPhone/Mac alerts.** Install Pushover
+   (https://pushover.net, free 30-day trial, then a one-time purchase per
+   platform) on your iPhone and/or Mac and sign in. Copy your **User Key**
+   from the Pushover website, then create an application there
+   (Your Applications → Create an Application) and copy its **API Token**.
+   Add them as secrets `PUSHOVER_USER_KEY` and `PUSHOVER_APP_TOKEN`.
+   In the Pushover app's settings, turn on **Critical Alerts** so seat
+   alerts ring through Focus and silent mode. Alerts repeat every minute
+   for an hour until you acknowledge them.
+
 After that it runs on its own. Each run is listed in the Actions tab.
 
 ## How it behaves

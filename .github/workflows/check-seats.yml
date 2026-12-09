@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       test_email:
-        description: "Send a test email instead of checking seats"
+        description: "Send a test alert instead of checking seats"
         type: boolean
         default: false
 
@@ -31,6 +31,8 @@ jobs:
       GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
       ALERT_TO: ${{ secrets.ALERT_TO }} # optional: one or more addresses, comma-separated
+      PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }} # optional: urgent iPhone/Mac alerts
+      PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 

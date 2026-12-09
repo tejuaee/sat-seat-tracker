@@ -13,8 +13,11 @@ ones, which are only needed to send email):
   GMAIL_ADDRESS        your Gmail address
   GMAIL_APP_PASSWORD   16-character Gmail app password
   ALERT_TO             where to send alerts       (default: GMAIL_ADDRESS)
+  PUSHOVER_USER_KEY    Pushover user key, for urgent phone/Mac alerts
+  PUSHOVER_APP_TOKEN   Pushover application API token
 
-Run `python check_seats.py --test-email` to send yourself a test email.
+Run `python check_seats.py --test-email` to send yourself a test email
+(and a test push, if Pushover is set up).
 """
 
 import datetime
@@ -28,6 +31,7 @@ import urllib.request
 from email.message import EmailMessage
 from pathlib import Path
 
+PUSHOVER_URL = "https://api.pushover.net/1/messages.json"
 API_URL = "https://aru-test-center-search.collegeboard.org/prod/test-centers"
 REGISTER_URL = "https://mysat.collegeboard.org/"
 STATE_FILE = Path(__file__).with_name("state.json")
@@ -94,6 +98,59 @@ def send_email(subject, body):
     return True
 
 
+def send_push(title, message):
+    """Send an emergency-priority Pushover alert.
+
+    Priority 2 shows as a Critical Alert on iPhone (it breaks through Focus
+    and silent mode once enabled in the Pushover app) and repeats every
+    minute for an hour until you acknowledge it.
+    """
+    user = os.environ.get("PUSHOVER_USER_KEY")
+    token = os.environ.get("PUSHOVER_APP_TOKEN")
+    if not user or not token:
+        print("PUSHOVER_USER_KEY / PUSHOVER_APP_TOKEN not set, so no push was sent.")
+        return False
+
+    data = urllib.parse.urlencode({
+        "token": token.strip(),
+        "user": user.strip(),
+        "title": title,
+        "message": message,
+        "priority": 2,
+        "retry": 60,
+        "expire": 3600,
+        "url": REGISTER_URL,
+        "url_title": "Register now",
+    }).encode()
+    request = urllib.request.Request(PUSHOVER_URL, data=data)
+    with urllib.request.urlopen(request, timeout=30) as response:
+        result = json.load(response)
+    if result.get("status") != 1:
+        raise RuntimeError(f"Pushover refused the alert: {result}")
+    print(f"Push sent: {title}")
+    return True
+
+
+def alert(subject, body):
+    """Send the alert on every channel that is set up.
+
+    Raises if nothing could be delivered, so the run fails, the state is not
+    saved and the next check tries again.
+    """
+    delivered = False
+    errors = []
+    for channel in (send_push, send_email):
+        try:
+            delivered = channel(subject, body) or delivered
+        except Exception as error:
+            errors.append(f"{channel.__name__}: {error}")
+            print(f"{channel.__name__} failed: {error}")
+    if not delivered:
+        reason = "; ".join(errors) or "no alert channel is set up"
+        raise RuntimeError(f"Alert was not delivered: {reason}")
+    return errors
+
+
 def describe(center):
     lines = [center.get("name", "").strip()]
     for key in ("address1", "address2", "address3"):
@@ -105,11 +162,11 @@ def describe(center):
 
 def main():
     if "--test-email" in sys.argv:
-        sent = send_email(
+        errors = alert(
             "SAT seat open: TEST",
-            "This is a test from your SAT seat tracker. Email alerts work.",
+            "This is a test from your SAT seat tracker. Alerts work.",
         )
-        sys.exit(0 if sent else 1)
+        sys.exit(1 if errors else 0)
 
     centers = [
         c for c in fetch_centers() if c.get("city", "").strip().upper() == CITY
@@ -145,9 +202,9 @@ def main():
             + f"\n\nRegister now: {REGISTER_URL}\n"
             "Seats can be taken within minutes, so do not wait."
         )
-        # Email first. If sending fails the script stops here, the state is
-        # not saved, and the next run tries the alert again.
-        send_email(f"SAT seat open: {names}", body)
+        # Alert first. If nothing gets through the script stops here, the
+        # state is not saved, and the next check tries the alert again.
+        alert(f"SAT seat open: {names}", body)
 
     # The week number changes once a week, which gives the repository a small
     # commit and keeps GitHub from switching the schedule off for inactivity.
